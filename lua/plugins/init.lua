@@ -30,7 +30,7 @@ return {
 	{ import = "plugins.markdown" },
 
 	-- AI 辅助编程（Copilot 系列）
-	{ import = "plugins.vibe_coding" },
+	-- { import = "plugins.vibe_coding" },
 
 	-- LaTex
 	{ import = "plugins.latex" },
