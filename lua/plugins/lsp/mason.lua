@@ -2,8 +2,11 @@
 
 -- 你要启用 / 安装的 LSP “配置名”
 -- 注意：这里写的是 nvim-lspconfig 里的名字，不是 Mason 包名
+-- local servers = { "lua_ls", "clangd", "pyright", "marksman", "fortls", "jsonls", "texlab", "foam_ls" }
 local servers = { "lua_ls", "clangd", "pyright", "marksman", "fortls", "jsonls", "texlab" }
 
+-- local mason_servers = { "lua_ls", "clangd", "pyright", "marksman", "fortls", "jsonls", "foam-language-server" }
+-- local mason_servers = { "lua_ls", "clangd", "pyright", "marksman", "fortls", "jsonls", "foam_ls" }
 local mason_servers = { "lua_ls", "clangd", "pyright", "marksman", "fortls", "jsonls" }
 -- 你要通过 Mason 自动安装的“通用工具”
 -- 这里主要放 formatter；这些名字写 Mason 包名
@@ -91,6 +94,8 @@ return {
 					},
 				},
 			})
+
+			-- vim.lsp.config("foam_ls", {})
 
 			-- 单独配置 texlab
 			-- 只让 TexLab 负责 LSP：补全、跳转、诊断、hover

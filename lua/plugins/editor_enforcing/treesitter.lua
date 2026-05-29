@@ -24,7 +24,7 @@ return {
 
 		vim.treesitter.language.register("bash", { "sh", "shell", "zsh" })
 		vim.treesitter.language.register("python", { "py" })
-		vim.treesitter.language.register("cpp", { "c++" })
+		-- vim.treesitter.language.register("cpp", { "c++" })
 
 		vim.api.nvim_create_autocmd("FileType", {
 			group = vim.api.nvim_create_augroup("my_treesitter_start", { clear = true }),
