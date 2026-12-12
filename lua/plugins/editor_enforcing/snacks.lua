@@ -23,6 +23,20 @@ local function fit_dashboard_header(text, target_width)
 	return table.concat(fitted, "\n")
 end
 
+local function focus_or_hide_terminal()
+	local current_buf = vim.api.nvim_get_current_buf()
+	if vim.bo[current_buf].filetype == "snacks_terminal" then
+		for _, terminal in ipairs(Snacks.terminal.list()) do
+			if terminal.buf == current_buf then
+				terminal:hide()
+				return
+			end
+		end
+	end
+
+	Snacks.terminal.focus(nil, { count = vim.v.count1 })
+end
+
 return {
 	"folke/snacks.nvim",
 	priority = 1000,
@@ -197,6 +211,23 @@ return {
 			name = "SCRATCH",
 			ft = "markdown", -- 默认使用 Markdown，方便记事
 		},
+		-- 底部常驻终端；保留退出后的输出和 Snacks 的多终端堆叠
+		terminal = {
+			enabled = true,
+			auto_close = false,
+			win = {
+				position = "bottom",
+				height = 0.25,
+				keys = { term_normal = false }, -- 禁用默认的单 Esc 映射，交给 TUI 使用
+				on_buf = function(self)
+					local term_opts = { buffer = self.buf, silent = true }
+					vim.keymap.set("t", "<Esc><Esc>", [[<C-\><C-n>]], term_opts)
+					for _, direction in ipairs({ "h", "j", "k", "l" }) do
+						vim.keymap.set("t", "<C-" .. direction .. ">", "<Cmd>wincmd " .. direction .. "<CR>", term_opts)
+					end
+				end,
+			},
+		},
 
 		-- ┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳
 		-- ┃ 3. 性能优化 (Performance)                                   ┃
@@ -283,28 +314,59 @@ return {
 			desc = "切换草稿本 (Scratchpad)",
 		},
 		-- 空格 + 大写 S：打开历史草稿列表
-		-- 【新增】：一键呼出/隐藏浮动终端
-		-- {
-		-- 	"<leader>t",
-		-- 	function()
-		-- 		require("snacks").terminal.toggle()
-		-- 	end,
-		-- 	desc = "切换内置终端 (浮窗)",
-		-- },
-		-- 【可选进阶】：如果你觉得浮窗挡代码，可以用这个在底部打开终端分屏
-		-- {
-		-- 	"<leader>T",
-		-- 	function()
-		-- 		require("snacks").terminal.toggle(nil, { win = { position = "bottom", height = 15 } })
-		-- 	end,
-		-- 	desc = "切换内置终端 (底部)",
-		-- },
 		{
 			"<leader>S",
 			function()
 				Snacks.scratch.select()
 			end,
 			desc = "查看所有草稿记录",
+		},
+		-- 主 shell：代码窗口中打开或聚焦，终端中隐藏当前窗口
+		{ "<C-/>", focus_or_hide_terminal, mode = { "n", "t" }, desc = "打开/聚焦/隐藏终端" },
+		{ "<C-_>", focus_or_hide_terminal, mode = { "n", "t" }, desc = "打开/聚焦/隐藏终端" },
+		{
+			"<leader>tr",
+			function()
+				local ft = vim.bo.filetype
+
+				-- 当前支持“单文件编译 -> 同名可执行文件”的语言
+				local runnable_single_filetypes = {
+					fortran = "Fortran",
+					cpp = "C++",
+				}
+
+				if not runnable_single_filetypes[ft] then
+					vim.notify(
+						string.format("当前 filetype=%s 不支持通用单文件运行", ft ~= "" and ft or "(empty)"),
+						vim.log.levels.WARN
+					)
+					return
+				end
+
+				local file = vim.fn.expand("%:p")
+				local exe_path = vim.fn.expand("%:p:r")
+				local cwd = vim.fn.expand("%:p:h")
+
+				if file == "" or vim.fn.filereadable(file) == 0 then
+					vim.notify("当前文件不存在，请先保存当前文件", vim.log.levels.WARN)
+					return
+				end
+
+				if vim.fn.filereadable(exe_path) == 0 then
+					vim.notify("未找到当前文件对应的可执行文件，请先构建当前文件", vim.log.levels.WARN)
+					return
+				end
+
+				-- 如果源文件更新了，但可执行文件还是旧的，先提醒重新构建
+				if vim.fn.getftime(file) > vim.fn.getftime(exe_path) then
+					vim.notify("源文件比可执行文件新，请先重新构建当前文件", vim.log.levels.WARN)
+					return
+				end
+
+				-- 独立于主 shell，直接执行文件路径，避免文件名中的空格被 shell 拆分
+				Snacks.terminal.open({ exe_path }, { cwd = cwd, count = 2, auto_close = false })
+			end,
+			desc = "运行当前文件对应的可执行文件",
 		},
 	},
 }
